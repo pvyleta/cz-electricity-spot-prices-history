@@ -23,13 +23,17 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Scrape OTE electricity prices (yesterday)
-        run: python scrape_ote.py --yesterday
+      # Looks further back than yesterday, so that a failed run leaves no hole.
+      - name: Scrape OTE electricity prices (missing days of the last 30)
+        run: python scrape_ote.py --recent 30
 
+      # The two steps below also run after a failed day, to keep what was fetched.
       - name: Scrape CNB exchange rates (current year)
+        if: ${{ !cancelled() }}
         run: python scrape_cnb.py --current
 
       - name: Commit and push if changed
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

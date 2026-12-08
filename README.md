@@ -23,8 +23,8 @@ automation, backtesting and research.
 | Day-ahead electricity price | [`data/ote/15min/`](data/ote/15min)`YYYY.csv` | 15 minutes | 2025-10-01 | EUR/MWh |
 | ČNB exchange rates | [`data/cnb/`](data/cnb)`YYYY.csv` | business days | 1991-01-01 | CZK |
 
-A GitHub Action runs daily at 14:00 UTC. It adds the **previous day's** electricity prices and refreshes the current
-year's exchange rates.
+A GitHub Action runs daily at 14:00 UTC. It adds the **previous day's** electricity prices, fills any day still missing
+from the last 30, and refreshes the current year's exchange rates.
 
 ## Get the data
 
@@ -98,28 +98,20 @@ Your supplier or contract may convert to CZK with a different rate, so check tha
 **Hours without a price.** On 2025-07-04 from 12:00 to 24:00 the price is `SN` (*stav nouze*, state of emergency). OTE
 publishes it that way. Treat it as a missing value, as `na_values="SN"` does above.
 
-**Missing days** (checked on 2026-12-08):
-
-| Files | Days with no rows |
-|---|---|
-| Hourly | 2015-11-04, 2026-04-27, 2026-05-04, 2026-05-27, 2026-06-08, 2026-09-22 |
-| 15-minute | 2026-04-27, 2026-05-04, 2026-05-27, 2026-06-08, 2026-09-09, 2026-09-22 |
-
-**Incomplete day.** The hourly file has 24 rows instead of 25 for 2026-10-25: the second 02:00–03:00 hour is missing.
-The 15-minute file for that day is complete.
+**No missing days** (checked on 2026-12-08, up to 2026-12-07). Every day has all its rows: 24 hourly or 96
+quarter-hourly, and 23/92 or 25/100 on clock-change days. The files are in date order.
 
 **Clock-change days** have 23 or 25 hours, and their time labels are not consistent across the years:
 
 - Up to spring 2025, rows are numbered one after another. In spring the labels end at `22:00–23:00`, and from the third
   row on they are one hour behind the clock. In autumn there is an extra last row `24:00–24:00`, and from the fourth row
   on the labels are one hour ahead of the clock.
-- On 2025-10-26 the repeated hour is labelled `02a` and `02b` (the hourly file writes `02a00` and `02b00`).
-- In 2026 the labels follow the clock: `02:00` is skipped in spring, and the 15-minute file uses `02a` and `02b` in
-  autumn.
+- From autumn 2025 the labels follow the clock. In spring the 02:00 hour is skipped. In autumn it comes twice, marked
+  `02a` and `02b`: the hourly rows are `02a:00–02b:00` and `02b:00–03:00`, and the 15-minute rows run from `02a:00` to
+  `02b:45`.
 
 The row order within a day is the delivery order, which is why the example above counts rows instead of reading the
-labels. The incomplete day 2026-10-25 is the exception: in the hourly file, its rows after the gap come out one hour
-early.
+labels.
 
 ## Run the scrapers yourself
 
@@ -128,7 +120,8 @@ Python 3.10 or newer:
 ```bash
 pip install -r requirements.txt
 
-python scrape_ote.py --yesterday                          # what the daily job does
+python scrape_ote.py --recent 30                          # what the daily job does
+python scrape_ote.py --yesterday                          # yesterday only
 python scrape_ote.py --date 2026-04-08                    # one day
 python scrape_ote.py --from 2015-01-01 --to 2015-12-31    # a range
 
@@ -136,8 +129,8 @@ python scrape_cnb.py --current                            # this year's exchange
 python scrape_cnb.py --from 1991 --to 2025                # whole years
 ```
 
-`scrape_ote.py` skips a day that is already in the hourly file, and appends new rows at the end of the file, so a day
-filled in later is not in date order.
+`scrape_ote.py` fetches only what is missing: it skips a day when every file that covers it has all its rows. It puts
+new rows in date order.
 
 ## Sources and disclaimer
 
